@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pháo Hoa - Đếm Ngược</title>
+    <!-- Nhúng Font Google -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #0f0c29;
+            --bg-gradient: linear-gradient(to bottom, #0f0c29, #302b63, #24243e);
+            --text-color: #ffffff;
+            --accent-color: #00d2ff;
+            --accent-glow: 0 0 10px #00d2ff, 0 0 20px #00d2ff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-color);
+            height: 100vh;
+            overflow: hidden; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Canvas Pháo Hoa - Luôn nằm dưới cùng nhưng phủ toàn màn hình */
+        #fireworks-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none; 
+        }
+
+        /* Container chứa đồng hồ đếm ngược */
+        .container {
+            position: relative;
+            z-index: 10; /* Nằm trên canvas */
+            text-align: center;
+            width: 90%;
+            max-width: 600px;
+            padding: 1.5rem;
+            background: rgba(0, 0, 0, 0.5); /* Làm tối hơn một chút để nổi bật số */
+            backdrop-filter: blur(5px);
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            transition: opacity 1s ease, transform 1s ease;
+        }
+
+        .countdown-wrapper {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .time-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 0.8rem;
+            border-radius: 10px;
+            min-width: 60px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .number {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--accent-color);
+            text-shadow: var(--accent-glow);
+            line-height: 1;
+        }
+
+        .label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            margin-top: 0.3rem;
+            opacity: 0.7;
+        }
+
+        /* Responsive Mobile */
+        @media (max-width: 768px) {
+            .number { font-size: 2rem; }
+            .time-box { min-width: 50px; padding: 0.5rem; }
+            .container { width: 95%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas vẽ pháo hoa -->
+    <canvas id="fireworks-canvas"></canvas>
+
+    <!-- Giao diện đếm ngược -->
+    <main class="container" id="main-content">
+        <div class="countdown-wrapper" id="countdown-ui">
+            <div class="time-box">
+                <span class="number" id="days">00</span>
+                <span class="label">Ngày</span>
+            </div>
+            <div class="time-box">
+                <span class="number" id="hours">00</span>
+                <span class="label">Giờ</span>
+            </div>
+            <div class="time-box">
+                <span class="number" id="minutes">00</span>
+                <span class="label">Phút</span>
+            </div>
+            <div class="time-box">
+                <span class="number" id="seconds">10</span>
+                <span class="label">Giây</span>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * PHẦN 1: LOGIC ĐẾM NGƯỢC 10 GIÂY
+         */
+        const secondsEl = document.getElementById("seconds");
+        const daysEl = document.getElementById("days");
+        const hoursEl = document.getElementById("hours");
+        const minutesEl = document.getElementById("minutes");
+        const mainContent = document.getElementById("main-content");
+
+        let countdownInterval;
+        let timeLeft = 10; 
+        let isEnded = false;
+
+        function startCountdown() {
+            daysEl.innerText = "00";
+            hoursEl.innerText = "00";
+            minutesEl.innerText = "00";
+            secondsEl.innerText = timeLeft < 10 ? "0" + timeLeft : timeLeft;
+
+            countdownInterval = setInterval(() => {
+                if (timeLeft > 0) {
+                    timeLeft--;
+                    secondsEl.innerText = timeLeft < 10 ? "0" + timeLeft : timeLeft;
+                } else {
+                    clearInterval(countdownInterval);
+                    triggerEndState();
+                }
+            }, 1000);
+        }
+
+        function triggerEndState() {
+            if (isEnded) return;
+            isEnded = true;
+
+            // Ẩn giao diện đếm ngược đi (mờ dần rồi biến mất)
+            mainContent.style.opacity = '0';
+            
+            setTimeout(() => {
+                mainContent.style.display = 'none';
+            }, 1000); // Sau 1 giây ẩn hẳn để khỏi chiếm chỗ
+
+            // BẮT ĐẦU PHÁO HOA
+            launchAutoFireworks();
+        }
+
+        startCountdown();
+
+
+        /**
+         * PHẦN 2: LOGIC PHÁO HOA (FIREWORKS ENGINE)
+         */
+        const canvas = document.getElementById("fireworks-canvas");
+        const ctx = canvas.getContext("2d");
+        let cw = window.innerWidth;
+        let ch = window.innerHeight;
+        
+        let fireworks = [];
+        let particles = [];
+        
+        let hue = 120;
+        let timerTotal = 30; 
+        let timerTick = 0;
+        let isAutoFiring = false;
+
+        function resizeCanvas() {
+            cw = window.innerWidth;
+            ch = window.innerHeight;
+            canvas.width = cw;
+            canvas.height = ch;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function random(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        // Lớp Pháo hoa (đạn bay lên)
+        class Firework {
+            constructor(sx, sy, tx, ty) {
+                this.x = sx;
+                this.y = sy;
+                this.sx = sx;
+                this.sy = sy;
+                this.tx = tx;
+                this.ty = ty;
+                this.distanceToTarget = Math.sqrt(Math.pow(tx - sx, 2) + Math.pow(ty - sy, 2));
+                this.distanceTraveled = 0;
+                this.coordinates = [];
+                this.coordinateCount = 3;
+                while(this.coordinateCount--) {
+                    this.coordinates.push([this.x, this.y]);
+                }
+                this.angle = Math.atan2(ty - sy, tx - sx);
+                this.speed = 2;
+                this.acceleration = 1.05;
+                this.brightness = random(50, 70);
+                this.targetRadius = 1;
+            }
+
+            update(index) {
+                this.coordinates.pop();
+                this.coordinates.unshift([this.x, this.y]);
+                
+                if (this.targetRadius < 8) {
+                    this.targetRadius += 0.3;
+                } else {
+                    this.targetRadius = 1;
+                }
+
+                this.speed *= this.acceleration;
+                const vx = Math.cos(this.angle) * this.speed;
+                const vy = Math.sin(this.angle) * this.speed;
+                this.distanceTraveled = Math.sqrt(Math.pow(this.sx - this.x, 2) + Math.pow(this.sy - this.y, 2));
+
+                if (this.distanceTraveled >= this.distanceToTarget) {
+                    createParticles(this.tx, this.ty);
+                    fireworks.splice(index, 1);
+                } else {
+                    this.x += vx;
+                    this.y += vy;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.moveTo(this.coordinates[this.coordinates.length - 1][0], this.coordinates[this.coordinates.length - 1][1]);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = 'hsl(' + hue + ', 100%, ' + this.brightness + '%)';
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.arc(this.tx, this.ty, this.targetRadius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        // Lớp Hạt nổ
+        class Particle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.coordinates = [];
+                this.coordinateCount = 5;
+                while(this.coordinateCount--) {
+                    this.coordinates.push([this.x, this.y]);
+                }
+                this.angle = random(0, Math.PI * 2);
+                this.speed = random(1, 10);
+                this.friction = 0.95;
+                this.gravity = 1;
+                this.hue = random(hue - 20, hue + 20);
+                this.brightness = random(50, 80);
+                this.alpha = 1;
+                this.decay = random(0.015, 0.03);
+            }
+
+            update(index) {
+                this.coordinates.pop();
+                this.coordinates.unshift([this.x, this.y]);
+                this.speed *= this.friction;
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed + this.gravity;
+                this.alpha -= this.decay;
+
+                if (this.alpha <= this.decay) {
+                    particles.splice(index, 1);
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.moveTo(this.coordinates[this.coordinates.length - 1][0], this.coordinates[this.coordinates.length - 1][1]);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = 'hsla(' + this.hue + ', 100%, ' + this.brightness + '%, ' + this.alpha + ')';
+                ctx.stroke();
+            }
+        }
+
+        function createParticles(x, y) {
+            let particleCount = 30;
+            while(particleCount--) {
+                particles.push(new Particle(x, y));
+            }
+        }
+
+        // Vòng lặp chính
+        function loop() {
+            requestAnimationFrame(loop);
+            hue += 0.5;
+
+            // Hiệu ứng đuôi mờ
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.globalCompositeOperation = 'lighter';
+
+            let i = fireworks.length;
+            while(i--) {
+                fireworks[i].draw();
+                fireworks[i].update(i);
+            }
+
+            let k = particles.length;
+            while(k--) {
+                particles[k].draw();
+                particles[k].update(k);
+            }
+
+            if (isAutoFiring) {
+                if (timerTick >= timerTotal) {
+                    fireworks.push(new Firework(cw / 2, ch, random(0, cw), random(0, ch / 2)));
+                    timerTick = 0;
+                } else {
+                    timerTick++;
+                }
+            }
+        }
+
+        function launchAutoFireworks() {
+            isAutoFiring = true;
+        }
+
+        loop();
+
+    </script>
+</body>
+</html>
